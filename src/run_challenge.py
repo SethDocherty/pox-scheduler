@@ -334,24 +334,29 @@ def main(config_file, proof_type,private_key,prover_to_challenge,challenger_coun
     account = get_web3_account(private_key)
 
     with requests.Session() as session:
-        session.headers.update(api_config["content_type_json"])
+        logger.info(f"Starting authentication process with API: {api_config['api_url']}")
 
         # Step 1: Get pre-login message
         pre_login_payload = create_pre_login_payload(account.address,proof_config,account_config,proof_type)
+        logger.info(f"Pre-login payload created for address: {account.address}")
+
         message = get_pre_login_message(session, api_config, proof_type, pre_login_payload)
         if not message:
             logger.error('Pre-login failed: ')
             return None
         logger.info('Pre-login successful')
 
-
         # Step 2: Sign the message
         signed_message = sign_message(message, account)
+        logger.info('Message signed successfully')
+
+        # Create the signed payload in the correct format (like PowerShell implementation)
         signed_payload = {
-            "signature": signed_message.signature.hex()
+            "signature": "0x" + signed_message.signature.hex()
         }
 
-        # Step 3: Log in
+        # Step 3: Log in (cookies from pre-login should be automatically included by requests.Session)
+        logger.info('Attempting login with signed payload...')
         token = login(session, api_config, proof_type, signed_payload)
         if not token:
             logger.error('Error: Login failed')
