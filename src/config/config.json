@@ -1,20 +1,19 @@
 {
     "api": {
-        "testnet": {
-            "api_url": "https://testnet.witnesschain.com/proof/v1",
-            "content_type_json": {"content-type": "application/json"},
-            "poll_seconds":30,
-            "retries":5,
-            "challenge_trigger_end_point": "challenge-request"
-        },
-        "mainnet": {
-            "api_url": "https://mainnet.witnesschain.com/proof/v1",
-            "content_type_json": {"content-type": "application/json"},
-            "poll_seconds":30,
-            "retries":5,
-            "challenge_trigger_end_point": "challenge-request"
-        }
-        
+      "testnet": {
+        "api_url": "https://testnet-playgrounds.infinitywatch.ai/proof/v1",
+        "content_type_json": { "content-type": "application/json" },
+        "poll_seconds": 30,
+        "retries": 5,
+        "challenge_trigger_end_point": "challenge-request"
+      },
+      "mainnet": {
+        "api_url": "https://mainnet.witnesschain.com/proof/v1",
+        "content_type_json": { "content-type": "application/json" },
+        "poll_seconds": 30,
+        "retries": 5,
+        "challenge_trigger_end_point": "challenge-request"
+      }
     },
     "chain": {
         "testnet": {},
