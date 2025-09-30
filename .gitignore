@@ -1,0 +1,7 @@
+# Python context
+.venv
+__pycache__/
+*.pyc
+
+# Project context
+pox_schedule.log
