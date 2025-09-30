@@ -1,9 +1,8 @@
-from   web3                 import Web3, exceptions  
-from   eth_account          import Account
-from   eth_utils            import to_bytes
-from   eth_account.messages import encode_defunct
+from web3 import Web3, exceptions
+from eth_account import Account
+from eth_utils import to_bytes
+from eth_account.messages import encode_defunct
 import eth_abi
-
 import os
 import sys
 import json
@@ -22,10 +21,21 @@ def connect_to_rpc(rpc_url):
         print("Failed to connect to Chain. Check your RPC URL.")
         return None
 
-def sign_message(message,account):
-    encoded_message = encode_defunct(text=message)
-    signed_message = account.sign_message(encoded_message)
-    return signed_message
+def sign_message(message, account_obj):
+    if account_obj is None or message is None:
+        raise ValueError("Private key and message must be provided")
+
+    # Create the message hash
+    msghash = encode_defunct(text=message)
+
+    # Grab the private key from the account object and convert to hex string
+    if not hasattr(account_obj, "key"):
+        raise ValueError("Invalid account object provided")
+    account_key = str(account_obj.key.hex())
+
+    # Sign the message
+    signature = Account.sign_message(msghash, account_key)
+    return signature
 
 def get_contract_with_abi(connection_rpc, abi_file, contract_address):
     with open(abi_file,"r") as abi_file:
