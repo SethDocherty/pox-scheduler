@@ -65,7 +65,7 @@ class ChallengeNetwork:
             # Step 2: Sign the message
             signed_message = sign_message(message, account)
             signed_payload = {
-                "signature": signed_message.signature.hex()
+                "signature": "0x" + signed_message.signature.hex()
             }
 
             # Step 3: Log in
