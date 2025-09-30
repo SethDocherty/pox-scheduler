@@ -47,55 +47,106 @@ def create_pre_login_payload(ethereum_address, proof_config, account_config, pro
 
 
 def get_pre_login_message(session, api_config, proof_type, payload):
+    headers = {"Content-Type": "application/json"}
+
     response = session.post(
-                                url     = f"{api_config['api_url']}/{proof_type}/pre-login",  
+                                url     = f"{api_config['api_url']}/{proof_type}/pre-login",
                                 data    = json.dumps(payload),
+                                headers = headers,
                                 verify  = SSL_CONTEXT.check_hostname, 
                                 timeout = TIMEOUT_SECS
                             )
-    
+
     if response.status_code != 200:
-        logger.error(response.reason)
+        logger.error(f"Pre-login failed with status {response.status_code}: {response.reason}")
         session = None
         return None
+    if hasattr(session, 'cookies') and len(session.cookies) > 0:
+        logger.debug(f"Pre-login cookies received: {len(session.cookies)} cookies")
+        for cookie in session.cookies:
+            logger.debug(f"Cookie: {cookie.name}={cookie.value}")
+    else:
+        logger.warning("No cookies received from pre-login")
+    
     return response.json()["result"]["message"]
 
 
 def login(session,api_config, proof_type,payload):
     try:
-        response = session.post(
-                                    url     = f"{api_config['api_url']}/{proof_type}/login",  
-                                    data    = json.dumps(payload),
-                                    verify  = SSL_CONTEXT.check_hostname, 
-                                    timeout = TIMEOUT_SECS
-                                )
+        # Debug: Log cookies being sent to login (similar to PowerShell implementation)
+        if hasattr(session, "cookies") and len(session.cookies) > 0:
+            logger.info(f"Login attempt with {len(session.cookies)} cookies from pre-login")
+            for cookie in session.cookies:
+                logger.debug(f"Sending cookie: {cookie.name}={cookie.value}")
+        else:
+            logger.warning("No cookies available for login request")
+
+        # Use explicit cookie header approach
+        login_url = f"{api_config['api_url']}/{proof_type}/login"
+        logger.info(f"Login URL: {login_url}")
+        logger.info(f"Login payload: {json.dumps(payload)}")
+
+        # Get cookies and create explicit Cookie header
+        cookie_dict = get_session_cookies_for_login(session)
+
+        if not cookie_dict:
+            logger.error("No cookies available for login request")
+            return None
+
+        # Create explicit cookie header string
+        cookie_string = "; ".join([f"{name}={value}" for name, value in cookie_dict.items()])
+        logger.info(f"Using explicit Cookie header: {cookie_string}")
+
+        # Create headers with explicit cookies
+        headers = {
+            "Content-Type": "application/json",
+            "Cookie": cookie_string
+        }
+
+        logger.debug("Attempting login with explicit Cookie header...")
+
+        # Make request with explicit headers (NOT using session.post to avoid automatic cookie handling)
+        response = requests.post(
+                                url     = login_url,
+                                data    = json.dumps(payload),
+                                headers = headers,
+                                verify  = SSL_CONTEXT.check_hostname,
+                                timeout = TIMEOUT_SECS
+                            )
+
+        logger.info(f"Login response status: {response.status_code}")
+
         if response.status_code == 200 and response.json()["result"]["success"]:
+            logger.info("Login successful")
             return response
-        else: 
-            logger.error(response.reason)
+        else:
+            logger.error(f"Login failed - Status: {response.status_code}, Reason: {response.reason}")
+            logger.error(f"Response body: {response.text}")
             session = None
             return None
-    except KeyError:
-        pass
+    except KeyError as ke:
+        logger.error(f"Login KeyError: {ke}")
+        return None
     except Exception as e:
-        logger.error(e)
+        logger.error(f"Login exception: {e}")
+        return None
 
 def get_provers(session,api_config, proof_type):
     response = session.post(
                                 url     = f"{api_config['api_url']}/{proof_type}/provers",
                                 data    = json.dumps(
-                                    { 
+                                    {
                                         "skip": 0 ,
                                         "limit": 10000
                                     }
                                     ),
-                                verify  = SSL_CONTEXT.check_hostname, 
+                                verify  = SSL_CONTEXT.check_hostname,
                                 timeout = TIMEOUT_SECS
                             )
     if response.status_code != 200:
         logger.error(response)
         session = None
-        return None   
+        return None
     else :
         return response.json()["result"]
 
@@ -237,3 +288,19 @@ def get_prover(session,api_config, proof_type,prover_id):
         return None   
     else :
         return response.json()["result"]
+
+def get_session_cookies_for_login(session):
+    """
+    Extract cookies from session similar to PowerShell implementation
+    Filters out cookies with '_remove_' values
+    """
+    cookie_dict = {}
+    if hasattr(session, "cookies") and len(session.cookies) > 0:
+        for cookie in session.cookies:
+            # Skip cookies with '_remove_' value (similar to PowerShell implementation)
+            if cookie.value != "_remove_":
+                cookie_dict[cookie.name] = cookie.value
+                logger.debug(f"Including cookie: {cookie.name}={cookie.value}")
+            else:
+                logger.debug(f"Skipping _remove_ cookie: {cookie.name}")
+    return cookie_dict
